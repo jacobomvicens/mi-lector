@@ -1,6 +1,7 @@
-"""Prueba rápida en pantalla de móvil con un EPUB inventado.
-Uso: pip install playwright && playwright install chromium && python3 pruebas/humo.py"""
-import functools, http.server, io, json, os, pathlib, tempfile, threading, zipfile
+"""Prueba rápida en pantalla de móvil con un EPUB inventado, en Chromium y en WebKit (el motor de Safari).
+Uso: pip install playwright && playwright install chromium webkit && python3 pruebas/humo.py
+Solo un motor: MOTORES=webkit python3 pruebas/humo.py"""
+import functools, http.server, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, zipfile
 from playwright.sync_api import sync_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -17,14 +18,21 @@ def epub():
         z.writestr(f"O/c{i}.xhtml", f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><h2>{i+1}. Parte {i+1}</h2><p><img src="i.png" alt=""/></p>{ps}</body></html>')
     z.close(); return b.getvalue()
 
-class H(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
+def publicacion():
+    """Que sw.js guarde todos los archivos del lector y que VERSION suba si algo ha cambiado desde lo publicado."""
+    sw = (RAIZ / "sw.js").read_text("utf8"); ver = re.search(r'VERSION = "([^"]+)"', sw)[1]; base = re.findall(r'"([^"]+)"', re.search(r"BASE = \[(.*?)\]", sw)[1])
+    falta = [u for u in base if u != "./" and not (RAIZ / u).exists()]; assert not falta, f"sw.js: en BASE hay archivos que no existen: {falta}"
+    propios = ["index.html", "manifest.webmanifest"] + [p.name for p in RAIZ.glob("*.js") if p.name != "sw.js"] + [f"{d}/{p.name}" for d in ("iconos", "lib") for p in (RAIZ / d).glob("*")]
+    sin = [u for u in propios if u not in base]; assert not sin, f"Añade a BASE en sw.js: {sin}"
+    git = lambda *a: subprocess.run(["git", "-C", str(RAIZ), *a], capture_output=True, text=True)
+    pub = git("show", "origin/main:sw.js")
+    if pub.returncode: return print("Aviso: no puedo comparar con lo publicado (falta git u origin/main).")
+    if re.search(r'VERSION = "([^"]+)"', pub.stdout)[1] == ver:
+        cambiados = git("diff", "--name-only", "origin/main", "--", *[u for u in base if u != "./"]).stdout.split()
+        assert not cambiados, f"Han cambiado {cambiados} desde lo publicado y VERSION sigue en «{ver}»: súbela en sw.js o los móviles seguirán con la versión vieja"
 
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=RAIZ)); threading.Thread(target=srv.serve_forever, daemon=True).start()
-url = f"http://localhost:{srv.server_port}/"; errores = []
-with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
-    f = pathlib.Path(tmp) / "prueba.epub"; f.write_bytes(epub())
-    b = p.chromium.launch(executable_path=os.environ.get("CHROME"), args=["--no-sandbox"])
+def prueba(b, url, tmp, f):
+    errores = []
     c = b.new_context(viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True, accept_downloads=True); g = c.new_page(); g.on("pageerror", lambda e: errores.append(str(e)))
     g.goto(url); g.wait_for_timeout(1200); g.set_input_files("#file", str(f)); g.wait_for_selector("#read:not([hidden])"); g.wait_for_timeout(500)
     g.click("text=Empiezo ahora"); g.wait_for_timeout(300)
@@ -34,26 +42,44 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     g.goto("about:blank"); c.set_offline(True); g.goto(url); g.wait_for_timeout(700); g.click("text=Seguir"); g.wait_for_timeout(500)
     assert g.inner_text("#pie") == antes and g.evaluate("document.elementFromPoint(195,300).textContent") == frase, "no vuelve a la misma página"
     c.set_offline(False); g.evaluate("document.getElementById('read').className=''"); g.click("#nav >> text=Glosario"); g.wait_for_timeout(300); assert g.locator('.row:has-text("Marta")').count(), "nombres detectados"
-    g.click("#sx"); g.evaluate("document.getElementById('volver').click()"); g.wait_for_timeout(300)
+    g.click("#sx")
+    # buscar: lo no leído no enseña texto
+    g.evaluate("document.getElementById('read').className=''"); g.click("#bBus"); g.fill("#bq", "del capítulo 8"); g.wait_for_timeout(500); assert "Sin resultados" in g.inner_text("#sb"), "buscar solo en lo leído"
+    g.click("#sb >> text=Todo el libro"); g.wait_for_timeout(300); t = g.inner_text("#sb"); assert "sin leer" in t and "Marta" not in t, "buscar en todo el libro enseña texto sin leer"; g.click("#sx")
+    g.evaluate("document.getElementById('volver').click()"); g.wait_for_timeout(300)
     g.evaluate("navigator.canShare=undefined")
     with g.expect_download() as d: g.click("text=Guardar copia")
-    copia = pathlib.Path(tmp) / "copia.json"; d.value.save_as(copia); assert json.loads(copia.read_text())["libros"][0]["pos"] > 0
+    copia = pathlib.Path(tmp) / "copia.json"; d.value.save_as(copia); assert json.loads(copia.read_text("utf8"))["libros"][0]["pos"] > 0
     g2 = b.new_context(viewport={"width": 390, "height": 800}).new_page(); g2.goto(url); g2.wait_for_timeout(500)
     with g2.expect_file_chooser() as fc: g2.click("text=Recuperar copia")
     fc.value.set_files(str(copia)); g2.wait_for_timeout(400); assert g2.locator("text=Libro de prueba").count(), "recuperar copia"
     g2.set_input_files("#file", str(f)); g2.wait_for_selector("#read:not([hidden])"); g2.wait_for_timeout(600); assert g2.inner_text("#p1") == antes.split("\n")[0], "la copia conserva la página"
     # ficha de libro: extraer, comprobar, empaquetar y cargar
-    import subprocess, sys, shutil
     fx = [sys.executable, str(RAIZ / "herramientas/ficha.py")]; subprocess.run(fx + ["extraer", str(f)], check=True); d = RAIZ / "trabajo/libro-de-prueba"
     (d / "imagenes_web/isla.png").write_bytes(PNG)
-    (d / "ficha.json").write_text(json.dumps({"app": "mi-lector-ficha", "v": 1, "libro": {"titulo": "Libro de prueba", "autor": "Nadie"}, "desde": "1", "base": [], "hilos": {"M": ["Marta", "#8fb3c9"]}, "caps": {"1": "M|Marta|El puente|puente"}, "mapas": [{"t": "La isla", "libre": 1, "im": ["isla"], "pins": {"puente": ["El puente", 40, 60]}}], "fotos": {"Marta": "isla", "Tomás": ["isla", "8"]}, "glos": [{"nombre": "Marta", "tipo": "persona", "notas": [["", "Cruza el puente."], ["8", "SPOILER"]]}, {"nombre": "Tomás", "tipo": "persona", "notas": [["", "Está junto al faro."]]}], "poder": [["Faros", [["8", "Último", "SPOILER"]]]], "fuentes": {"isla": "prueba"}}), "utf8")
+    # «Tom» solo está dentro de «Tomás»: no debe salir en el glosario
+    (d / "ficha.json").write_text(json.dumps({"app": "mi-lector-ficha", "v": 1, "libro": {"titulo": "Libro de prueba", "autor": "Nadie"}, "desde": "1", "base": [], "hilos": {"M": ["Marta", "#8fb3c9"]}, "caps": {"1": "M|Marta|El puente|puente"}, "mapas": [{"t": "La isla", "libre": 1, "im": ["isla"], "pins": {"puente": ["El puente", 40, 60]}}], "fotos": {"Marta": "isla", "Tomás": ["isla", "8"]}, "glos": [{"nombre": "Marta", "tipo": "persona", "notas": [["", "Cruza el puente."], ["8", "SPOILER"]]}, {"nombre": "Tomás", "tipo": "persona", "notas": [["", "Está junto al faro."]]}, {"nombre": "Tom", "tipo": "persona", "notas": [["", "NOMBRE CORTO"]]}], "poder": [["Faros", [["8", "Último", "SPOILER"]]]], "fuentes": {"isla": "prueba"}}), "utf8")
     subprocess.run(fx + ["empaquetar", str(d)], check=True); fi = RAIZ / "trabajo/libro-de-prueba.ficha.json"
     g.set_input_files("#file", str(fi)); g.wait_for_timeout(400); g.click("text=Seguir"); g.wait_for_timeout(500)
     abre = lambda n: (g.evaluate("document.getElementById('read').className=''"), g.click(f"#nav >> text={n}"), g.wait_for_timeout(500))
     abre("Mapa"); assert g.evaluate("document.querySelector('#zm img').naturalWidth") == 512 and "El puente" in g.inner_text("#sb"), "mapa de la ficha"; g.click("#sx")
-    abre("Glosario"); assert "Cruza el puente" in g.inner_text("#sb") and "SPOILER" not in g.inner_text("#sb") and g.locator("#sb .mini").count() == 1, "glosario de la ficha"; g.click("#sx")
+    abre("Glosario"); t = g.inner_text("#sb"); assert "Cruza el puente" in t and "SPOILER" not in t and g.locator("#sb .mini").count() == 1, "glosario de la ficha"
+    assert "NOMBRE CORTO" not in t, "un nombre sale antes de tiempo por estar dentro de otra palabra"; g.click("#sx")
     abre("Poder"); assert "SPOILER" not in g.inner_text("#sb"), "poder adelantado"
     shutil.rmtree(d); fi.unlink()
-    b.close()
-assert not errores, errores
+    return errores
+
+publicacion()
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(type("H", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=RAIZ)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f"http://localhost:{srv.server_port}/"
+with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
+    f = pathlib.Path(tmp) / "prueba.epub"; f.write_bytes(epub())
+    lanza = {"chromium": lambda: p.chromium.launch(executable_path=os.environ.get("CHROME"), args=["--no-sandbox"]), "webkit": lambda: p.webkit.launch()}
+    for motor in os.environ.get("MOTORES", "chromium webkit").split():
+        b = lanza[motor]()
+        try: errores = prueba(b, url, tmp, f)
+        except AssertionError as e: sys.exit(f"Falla en {motor}: {e}")
+        finally: b.close()
+        assert not errores, f"{motor}: {errores}"
+        print(f"{motor}: bien")
 print("Todo bien")

@@ -58,7 +58,7 @@ def extraer(ruta):
 
 def comprobar(d):
     d = pathlib.Path(d); f = json.loads((d / "ficha.json").read_text("utf8")); I = json.loads((d / "indice.json").read_text("utf8")); mal = []
-    ks = {c["clave"] for c in I["capitulos"] if c["clave"]}; txt = "\n".join(p.read_text("utf8") for p in sorted((d / "texto").glob("*.txt"))); web = {p.stem for p in (d / "imagenes_web").glob("*.*") if p.suffix != ".json"}; lib = {i["nombre"] for i in I["imagenes"]}
+    ks = {c["clave"] for c in I["capitulos"] if c["clave"]}; txt = "\n".join(p.read_text("utf8") for p in sorted((d / "texto").glob("*.txt"))); web = {p.stem for p in (d / "imagenes_web").glob("*.*") if p.suffix != ".json"}; lib = {i["nombre"] for i in I["imagenes"]}; avisos = []
     if f.get("app") != "mi-lector-ficha": mal.append('falta "app": "mi-lector-ficha"')
     if f.get("libro") != I["libro"]: mal.append("libro.titulo y libro.autor deben ser idénticos a los de indice.json")
     def cap(k, q):
@@ -67,6 +67,7 @@ def comprobar(d):
     for g in f.get("glos", []):
         if g["tipo"] not in ("persona", "lugar", "mundo", "poder"): mal.append(f"{g['nombre']}: tipo no válido")
         if not any((x if g.get("mayus") is not False else x.lower()) in (txt if g.get("mayus") is not False else txt.lower()) for x in g.get("formas", [g["nombre"]])): mal.append(f"{g['nombre']}: no aparece en el texto")
+        elif not re.search(r"(?<![^\W\d_])(?:" + "|".join(map(re.escape, g.get("formas", [g["nombre"]]))) + r")(?![^\W\d_])", txt, re.I if g.get("mayus") is False else 0): avisos.append(f"{g['nombre']}: solo sale dentro de otras palabras, así que el lector no lo enseñará nunca (revisa «formas»)")
         if not g["notas"] or g["notas"][0][0]: mal.append(f"{g['nombre']}: la primera nota debe ser de entrada, con capítulo vacío")
         cap(g.get("min"), g["nombre"]); [cap(n[0], g["nombre"]) for n in g["notas"]]
         orden = [c["clave"] for c in I["capitulos"]]; o = [orden.index(n[0]) for n in g["notas"] if n[0] in orden]
@@ -82,7 +83,7 @@ def comprobar(d):
     for m in f.get("mapas", []):
         cap(m.get("tras"), "mapa " + m["t"])
         if any(i in web for i in m["im"]) and not (m.get("libre") or m.get("tras")): mal.append(f"mapa {m['t']}: una imagen web necesita «libre» o «tras»")
-    print("\n".join("- " + x for x in mal) if mal else "Ficha correcta"); return not mal, f, web, set(usadas)
+    print("\n".join("- " + x for x in mal) if mal else "Ficha correcta"); print("".join(f"Aviso: {x}\n" for x in avisos), end=""); return not mal, f, web, set(usadas)
 
 def empaquetar(d):
     ok, f, web, us = comprobar(d); d = pathlib.Path(d)

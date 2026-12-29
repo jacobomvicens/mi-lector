@@ -17,7 +17,9 @@ const put = (s, k, v) => { mem[s + k] = v; return tx(s, "readwrite", o => o.put(
 const DEF = { id: "ajustes", up: 0, tema: "noche", fs: 19, lh: 1.6, mg: 22, ff: "lit", just: true, modo: "pag", dim: 0, warm: 35, lam: "suave", cpm: 1000, on: { term: true, glos: true, map: true, pod: true, mis: true, est: true, cla: true, desc: true, oculta: true, pie: true } };
 let S = structuredClone(DEF), LB = {}, D = { id: "dias", up: 0, d: {} }, B = null, K = null; // ajustes, libros, días, libro abierto, contenido
 let cloud = null; const pend = {}, tim = {};
-const save = (o, fast) => { o.up = now(); put("k", o.id, structuredClone(o)).catch(() => {}); if (cloud) { pend[o.id] = o; clearTimeout(tim[o.id]); tim[o.id] = setTimeout(() => flush(o.id), fast ? 100 : 1500); } };
+// si el navegador no deja guardar (móvil lleno, por ejemplo), avisa como mucho una vez por minuto
+let fz = 0; const fallo = () => { if (window.claude || now() - fz < 6e4) return; fz = now(); toast("No se ha podido guardar en este móvil. Puede que esté lleno: libera espacio y guarda una copia.", "Guardar copia", exportar, 0, 1); };
+const save = (o, fast) => { o.up = now(); put("k", o.id, structuredClone(o)).catch(fallo); if (cloud) { pend[o.id] = o; clearTimeout(tim[o.id]); tim[o.id] = setTimeout(() => flush(o.id), fast ? 100 : 1500); } };
 const busy = {};
 const flush = async id => { const o = pend[id]; if (!o || busy[id]) return; delete pend[id]; busy[id] = 1; try { await cloud.doc(id).set(JSON.parse(JSON.stringify(o))); } catch { pend[id] ||= o; } busy[id] = 0; };
 addEventListener("visibilitychange", () => { if (document.hidden) { tick(); if (B) save(B, 1); Object.keys(pend).forEach(flush); } else last = now(); });
@@ -103,7 +105,8 @@ async function abrir(id) {
   K.ch = f.toc.map((t, n) => ({ ...t, n, a: K.cum[t.i], z: 0, k: keyOf(t.t) })); K.ch.forEach((h, n) => { h.b = K.ch[n + 1]?.a ?? c; let i = h.i; h.z = K.cum[i] + f.parts[i].t.length; for (let j = i; j < (K.ch[n + 1]?.i ?? f.parts.length); j++) if (f.parts[j].t.length > 200) h.z = K.cum[j] + f.parts[j].t.length; });
   K.by = {}; for (const h of K.ch) if (h.k) K.by[h.k] ??= h;
   K.ini = K.pack ? K.by[K.pack.desde]?.a ?? 0 : 0;
-  K.ents = (K.pack?.glos || []).map(([name, type, re, notes, min]) => { const r = new RegExp(re.source, re.flags.includes("i") ? "gi" : "g"); r.lastIndex = Math.max(K.ini, min ? K.by[min]?.a ?? 0 : 0); const m = r.exec(K.full); return { name, type, re, notes, base: K.pack.base?.includes(name), at: m ? m.index : Infinity, end: m ? m.index + m[0].length : 0 }; });
+  // primera vez que sale cada nombre; la «u» se conserva: sin ella «Sil» saldría ya en «Silencio». Si no sale nunca, no se enseña (salvo en «base»)
+  K.ents = (K.pack?.glos || []).map(([name, type, re, notes, min]) => { const r = new RegExp(re.source, re.flags.replace("g", "") + "g"); r.lastIndex = Math.max(K.ini, min ? K.by[min]?.a ?? 0 : 0); const m = r.exec(K.full); return { name, type, re, notes, base: K.pack.base?.includes(name), at: m ? m.index : Infinity, end: m ? m.index + m[0].length : Infinity }; });
   K.prim = (K.pack && K.by[K.pack.desde]) || K.ch.find(h => h.b - h.a > 1500 && !/agradec|dedicat|copyright|cr[eé]ditos|sinopsis|[ií]ndice|contents|acknowledg|prefacio/i.test(h.t)) || K.ch[0];
   save(B); shut(); $("lib").style.display = "none"; $("read").hidden = false; $("read").className = "off"; $("tit").textContent = B.title; nav(); cur = -1; goto_(B.pos); last = now(); t0 = now(); wake();
   const hueco = B.far - B.pos > Math.max(6000, K.full.length * .015) && B.pos >= K.prim.a && B.okFar !== B.far;
@@ -169,7 +172,7 @@ addEventListener("pagehide", () => { if (B) { tick(); save(B, 1); flush(B.id); }
 let antes = 0, last = 0, t0 = 0;
 function tick(chars) {
   if (!B || !last) return; const s = (now() - last) / 1000; last = now(); if (s < 1) return; const u = Math.min(s, 150), h = hoy(); D.d[h] = (D.d[h] || 0) + u; B.secs = (B.secs || 0) + u; save(D);
-  if (chars > 150 && s > 4 && s < 180) { const v = chars / s * 60; if (v > 250 && v < 4000) S.cpm = Math.round(S.cpm * .92 + v * .08); }
+  if (chars > 150 && s > 4 && s < 180) { const v = chars / s * 60; if (v > 250 && v < 4000) { S.cpm = Math.round(S.cpm * .92 + v * .08); save(S); } }
   if (s > 300) t0 = now(); if (S.on.desc && now() - t0 > 30 * 6e4) { t0 = now(); toast("Llevas media hora. Mira algo lejano veinte segundos.", "", 0, 9000); }
 }
 function pasa(d) {
@@ -293,7 +296,8 @@ function visor(ims, pins, onTap) { // zoom con dos dedos, arrastre y doble toque
   z.onwheel = e => { e.preventDefault(); const r = z.getBoundingClientRect(); zo(e.deltaY < 0 ? 1.2 : .83, e.clientX - r.left, e.clientY - r.top); }; z.pon = l => { pon(l); ap(); }; return z;
 }
 let mSel = 0;
-const laminas = () => { const o = []; K.parts.forEach((p, i) => { if (K.cum[i] <= B.far + 3) for (const m of p.h.matchAll(/<img (class="cab" )?data-s="([^"]*)"/g)) if (!m[1] && K.imgs[m[2]]?.b.byteLength > 25000 && !o.includes(m[2])) o.push(m[2]); }); return o; };
+// cada lámina con su sitio exacto en el texto (el texto de p.h antes de la imagen mide lo mismo que en p.t), para no enseñarla antes de llegar a ella
+const laminas = () => { K.lp ||= K.parts.flatMap((p, i) => [...p.h.matchAll(/<img (class="cab" )?data-s="([^"]*)"/g)].filter(m => !m[1] && K.imgs[m[2]]?.b.byteLength > 25000).map(m => [m[2], K.cum[i] + p.h.slice(0, m.index).replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot);/g, "x").length])); const o = []; for (const [s, g] of K.lp) if (g <= B.far + 3 && !o.includes(s)) o.push(s); return o; };
 const lamina = s => sheet("Lámina", [Object.assign(visor([s], []), { style: "height:calc(100% - 70px)" }), el("div", { class: "acts" }, btn((B.mapas ||= []).includes(s) ? "Quitar de mis mapas" : "Usar como mapa", () => { const i = B.mapas.indexOf(s); i < 0 ? B.mapas.push(s) : B.mapas.splice(i, 1); save(B); lamina(s); }))], 1);
 function mapa(ponn) {
   const pk = K.pack, vs = laminas(), M = [...(pk?.mapas || []).map(m => ({ ...m, im: m.im.map(busca) })).filter(m => m.im.every(s => s && (m.libre || vs.includes(s) || m.tras && hecho(m.tras)))), ...(B.mapas || []).filter(s => K.imgs[s]).map((s, i) => ({ t: "Mapa mío " + (i + 1), im: [s] }))], h = chOf(A), q = pk?.caps[h?.k]?.split("|"), out = [];
@@ -356,8 +360,9 @@ function stats() {
 }
 function buscar() {
   let todo = false; const nz = s => s.toLowerCase().replace(/[áàä]/g, "a").replace(/[éèë]/g, "e").replace(/[íìï]/g, "i").replace(/[óòö]/g, "o").replace(/[úùü]/g, "u"), i = el("input", { class: "in", id: "bq", type: "search", placeholder: "Palabra o frase", "aria-label": "Buscar en el libro" }), r = el("div"), c = el("div", { class: "chips" }); K.nz ||= nz(K.full); let d;
-  const go = () => { c.replaceChildren(...[[false, "Solo lo leído"], [true, "Todo el libro"]].map(([v, t]) => el("button", { "aria-pressed": todo === v, text: t, onclick: () => { todo = v; go(); } }))); const q = nz(i.value.trim()); if (q.length < 2) return r.replaceChildren(); const o = [], fin = todo ? K.nz.length : B.far; let n = 0; for (let k = K.nz.indexOf(q); k >= 0 && k < fin; k = K.nz.indexOf(q, k + q.length)) if (n++ < 60) o.push(k);
-    r.replaceChildren(el("p", { class: "dim s", text: n ? `${n} ${n === 1 ? "resultado" : "resultados"}${n > 60 ? ", se muestran 60" : ""}` : "Sin resultados" }), ...o.map(k => { const a = Math.max(0, k - 50), t = K.full; const b = row("", chOf(k) ? titulo(chOf(k)) : "", () => { ir(k); hit(k, k + q.length); }); b.prepend("…" + t.slice(a, k), el("mark", { text: t.slice(k, k + q.length) }), t.slice(k + q.length, k + q.length + 60) + "…"); return b; })); };
+  const go = () => { c.replaceChildren(...[[false, "Solo lo leído"], [true, "Todo el libro"]].map(([v, t]) => el("button", { "aria-pressed": todo === v, text: t, onclick: () => { todo = v; go(); } }))); const q = nz(i.value.trim()); if (q.length < 2) return r.replaceChildren(); const o = [], fin = todo ? K.nz.length : B.far; let n = 0, sin = 0; for (let k = K.nz.indexOf(q); k >= 0 && k + q.length <= fin; k = K.nz.indexOf(q, k + q.length)) { if (k + q.length > B.far) sin++; if (n++ < 60) o.push(k); }
+    // lo no leído sale sin texto: solo en qué capítulo está (con su título oculto si toca)
+    r.replaceChildren(el("p", { class: "dim s", text: n ? `${n} ${n === 1 ? "resultado" : "resultados"}${sin ? ` (${sin} sin leer)` : ""}${n > 60 ? ", se muestran 60" : ""}` : "Sin resultados" }), ...o.map(k => { const a = Math.max(0, k - 50), t = K.full, z = k + q.length, va = () => { ir(k); hit(k, z); }; if (z > B.far) return row("Más adelante, sin leer", chOf(k) ? titulo(chOf(k)) : "", va, "lock"); const b = row("", chOf(k) ? titulo(chOf(k)) : "", va); b.prepend("…" + t.slice(a, k), el("mark", { text: t.slice(k, z) }), t.slice(z, Math.min(z + 60, B.far)) + "…"); return b; })); };
   i.oninput = () => { clearTimeout(d); d = setTimeout(go, 200); }; go(); sheet("Buscar", [i, c, r], 1); i.focus();
 }
 
@@ -386,8 +391,9 @@ const funciones = () => sheet("Funciones", FN.map(([k, t, s]) => el("button", { 
 async function exportar() {
   const o = { app: "mi-lector", v: 1, fecha: hoy(), S, D, libros: Object.values(LB).filter(b => !b.del), fotos: {} }; for (const b of o.libros) { const f = await get("f", "p" + b.id); if (f) o.fotos[b.id] = f; }
   const n = `mi-lector-copia-${hoy()}.json`, f = new File([JSON.stringify(o)], n, { type: "application/json" });
-  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  const a = el("a", { href: URL.createObjectURL(f), download: n }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); toast("Copia guardada en Descargas");
+  const hecha = () => { S.copia = hoy(); save(S); };
+  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return hecha(); } catch (e) { if (e.name === "AbortError") return; } }
+  const a = el("a", { href: URL.createObjectURL(f), download: n }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); hecha(); toast("Copia guardada en Descargas");
 }
 function importar() {
   const i = el("input", { type: "file", accept: ".json,application/json" }); i.onchange = async () => {
@@ -402,12 +408,19 @@ function importar() {
 if (!window.claude) $("pielib").append(btn("Guardar copia", exportar), btn("Recuperar copia", importar));
 if (!window.claude && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+// una semana sin copia y con algo que perder: lo recuerda al abrir. Sin copia previa, cuenta desde el primer día que se usa
+// (esa fecha va en localStorage y no en S, para que recuperar una copia en un móvil nuevo siga trayendo los ajustes)
+function recuerdaCopia() {
+  if (window.claude) return; let d = S.copia; try { d ||= localStorage.getItem("copia-desde") || (localStorage.setItem("copia-desde", hoy()), hoy()); } catch { return; }
+  if ((new Date(hoy()) - new Date(d)) / 864e5 >= 7 && Object.values(LB).some(b => !b.del && (b.far || b.hls?.length))) toast("Hace más de una semana que no guardas una copia de tu avance y tus notas.", "Guardar copia", exportar);
+}
+
 /* ---------- arranque ---------- */
 let smp = null;
 const start = async d => {
   look(); try { for (const o of await tx("k", "readonly", s => s.getAll()) || []) if (o.id === "ajustes") S = { ...DEF, ...o, on: { ...DEF.on, ...o.on } }; else if (o.id === "dias") D = o; else LB[o.id] = o; } catch {}
   for (const b of Object.values(LB)) try { const l = JSON.parse(localStorage.getItem("pos-" + b.id)); if (l && l[2] > (b.pt || b.up)) [b.pos, b.far, b.pt] = l; } catch {}
-  look(); lib(); if (d?.b && LB[d.b]) await abrir(d.b); sync(); try { smp = await window.claude?.use?.("sample") || null; if (K) K.sample = smp; } catch {}
+  look(); lib(); if (d?.b && LB[d.b]) await abrir(d.b); else recuerdaCopia(); sync(); try { smp = await window.claude?.use?.("sample") || null; if (K) K.sample = smp; } catch {}
 };
 
 window.claude?.hot?.snapshot?.(() => ({ b: B?.id || "" })); window.claude?.hot?.ready ? claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

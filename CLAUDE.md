@@ -51,12 +51,12 @@ Posiciones: un solo número para todo el libro. `K.full` une los capítulos con 
 ## Probar y publicar
 
 ```
-pip install playwright && playwright install chromium
+pip install playwright && playwright install chromium webkit
 python3 pruebas/humo.py
 python3 -m http.server 8000
 ```
 
-Pasa la prueba antes de cada subida. GitHub Pages: Settings → Pages → rama `main`, carpeta raíz.
+Pasa la prueba antes de cada subida. Corre en Chromium y en WebKit (el motor de Safari); `MOTORES=webkit` para uno solo. También falla si algún archivo del lector falta en `BASE` o si ha cambiado desde lo publicado (`origin/main`) sin subir `VERSION`. GitHub Pages: Settings → Pages → rama `main`, carpeta raíz.
 
 ## Decisiones tomadas
 
