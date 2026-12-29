@@ -1,0 +1,16 @@
+# Libros: nunca en el repositorio
+*.epub
+*.mobi
+*.azw*
+*.pdf
+
+# Copias de avance y notas
+mi-lector-copia*.json
+node_modules/
+__pycache__/
+.DS_Store
+
+# Material de cada libro: texto, imágenes descargadas y fichas
+libros/
+trabajo/
+*.ficha.json

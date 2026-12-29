@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mi lector</title>
+<meta name="claude:search" content="Lector de libros EPUB para el móvil, oscuro y pensado para no cansar la vista, parecido a un Kindle personal. Se cargan libros propios y se leen por páginas, con glosario, mapa, niveles de poder y notas que solo enseñan lo que ya se ha leído. También tiene subrayados, buscador, cuaderno de teorías y estadísticas.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="icon" href="iconos/icono-192.png">
+<meta name="theme-color" content="#191614">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#191614;--up:#24201d;--up2:#302a26;--ink:#c9bdb0;--dim:#978b7f;--line:#3a332e;--hot:#d9937c;--on:#1c1310;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+:root[data-tema=negro]{--bg:#000;--up:#151311;--up2:#24201d;--ink:#a99e93;--dim:#80766c;--line:#2b2623}
+:root[data-tema=pizarra]{--bg:#1d2325;--up:#283033;--up2:#343e41;--ink:#c0c9c8;--dim:#8d9a9b;--line:#3d484b}
+:root[data-tema=sepia]{color-scheme:light;--bg:#e8dbc2;--up:#f3e9d6;--up2:#d9c8a8;--ink:#3f3428;--dim:#6f604d;--line:#cbb994;--hot:#a34a30;--on:#fff6ea}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg)}
+body{color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}h1,h2,h3,p{margin:0}h1,h2{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.15}
+.b{background:var(--up2);border-radius:10px;padding:0 16px}.b.hot{background:var(--hot);color:var(--on);font-weight:700}.dim{color:var(--dim)}.s{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#lib{height:100%;overflow-y:auto;padding:calc(18px + var(--t)) max(18px,env(safe-area-inset-right,0px)) calc(40px + var(--b)) max(18px,env(safe-area-inset-left,0px));max-width:760px;margin:auto}
+#lib header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}#lib h1{font-size:32px}
+#vacio svg{display:block;width:calc(100% + 36px);margin:0 -18px 24px;max-height:46vh}#vacio h2{font-size:26px;margin-bottom:10px}#vacio p{max-width:34em;margin-bottom:18px}
+#hero{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:30px;text-align:left;width:100%}
+.cov{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:var(--up2);filter:brightness(.86)}
+div.cov{display:grid;place-items:center;padding:10px;text-align:center;font:600 17px/1.2 Literata,serif;filter:none}
+#hero h2{font-size:25px;margin-bottom:6px}.bar{height:5px;border-radius:3px;background:var(--up2);margin:14px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--hot)}
+#hero .b{display:inline-grid;place-items:center;margin-top:12px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:20px 14px}#grid button{text-align:left;align-self:start}#grid b{display:block;font-size:14px;line-height:1.25;margin-top:8px;font-weight:400}#grid span{font-size:13px;color:var(--dim)}
+#lib h3{font-size:17px;margin:0 0 14px}#dias{display:flex;gap:6px;align-items:flex-end;height:64px;margin:6px 0 30px}#dias div{flex:1;display:grid;align-content:end;justify-items:center;gap:4px;height:100%;font-size:13px;color:var(--dim)}#dias i{width:100%;border-radius:3px;background:var(--up2);min-height:3px}#dias i.on{background:var(--hot)}
+</style>
+<main id="lib">
+<header><h1>Mi lector</h1><button class="b hot" id="add">Añadir libro</button></header>
+<input type="file" id="file" accept=".epub,.txt,.json,application/epub+zip,text/plain,application/json" multiple hidden>
+<section id="vacio" hidden>
+<svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="gA" x2="0" y2="1"><stop stop-color="#231e22"/><stop offset="1" stop-color="#6d4a43"/></linearGradient><linearGradient id="gB" x2="0" y2="1"><stop stop-color="#2d2730"/><stop offset="1" stop-color="#3c3038"/></linearGradient></defs><path fill="url(#gA)" d="M0 0h400v230H0z"/><circle cx="92" cy="62" r="19" fill="#d8b9a2"/><path d="M99 44a19 19 0 0 1-9 37 23 23 0 0 0 9-37z" fill="#b18f7e"/><circle cx="142" cy="36" r="6" fill="#b9a3b5"/><path fill="url(#gB)" d="M400 0v176H262c-26-20-9-41 6-49-28-16-13-46 14-50-16-28 13-50 38-44 4-16 16-29 30-33z"/><path fill="none" stroke="#e7cdb4" stroke-width="2.4" stroke-linejoin="round" d="M330 66l-13 30 12-3-17 41 9-29-11 3 12-41"/><path fill="#5b4143" d="M0 150l58-9 40 7 6 24 52-4 9-15 70-5 34 9 20 14 111-6v60H0z"/><path fill="#3b2c2f" d="M0 172l92-8 11 10v56H0zM120 182l92-11 14 10v49H120zM243 180l84-9 73 7v52H243z"/><path fill="#261d1f" d="M0 201l66-9 12 38H0zM96 206l128-9 10 33H92zM250 205l150-11v36H256z"/><path fill="#8a625a" d="M0 172l92-8 11 10-98 6zM120 182l92-11 14 10-101 9zM243 180l84-9 73 7-150 8z"/></svg>
+<h2>Carga tu primer libro</h2><p>Elige un EPUB de tu móvil. Se queda guardado en este dispositivo y el lector recuerda por dónde vas.</p><button class="b hot" id="add2">Elegir EPUB</button></section>
+<div id="libros"></div>
+<div id="pielib" class="acts" style="margin-top:34px"></div>
+</main>
+
+<style>
+#read{position:fixed;inset:0;background:var(--bg)}
+#page{position:absolute;overflow:hidden;color:var(--tx);-webkit-user-select:text;user-select:text;-webkit-touch-callout:none;outline:0}
+#page.sc{overflow-y:auto}
+#flow{height:100%;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);text-align:var(--al);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+.sc #flow{height:auto;padding-bottom:35vh}
+#flow p{margin:0;text-indent:1.4em;orphans:2;widows:2}#flow h1,#flow h2,#flow h3,#flow h4,#flow h5,#flow h6{font:600 1.35em/1.25 Literata,serif;text-align:center;margin:1.2em 0 1em;text-indent:0;hyphens:none;-webkit-hyphens:none;break-after:avoid}
+#flow blockquote{margin:1.4em 6%}#flow .x-q{margin:1em 7%;font-size:.92em}#flow .x-c,#flow .x-c p{text-align:center;text-indent:0}#flow .x-r,#flow .x-r p{text-align:right;text-indent:0}#flow .x-i{font-style:italic}#flow .x-b{font-weight:600}#flow .x-g{margin-top:1.8em}#flow .x-n,#flow .x-n p{text-indent:0}
+#flow img{display:block;margin:0 auto;max-width:100%;max-height:var(--ph);break-inside:avoid;object-fit:contain}
+:root:not([data-tema=sepia]) #flow img,:root:not([data-tema=sepia]) .lam{filter:brightness(.74) sepia(.28)}:root:not([data-tema=sepia]) #flow img.cab,:root[data-lam=inv]:not([data-tema=sepia]) #flow img,:root[data-lam=inv]:not([data-tema=sepia]) .lam{filter:invert(.9) sepia(.22);mix-blend-mode:lighten}
+#pie{position:absolute;left:0;right:0;bottom:calc(8px + var(--b));display:flex;justify-content:space-between;gap:16px;padding:0 22px;font-size:13px;color:var(--dim);pointer-events:none}#pie span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#pie span:last-child{flex:none}
+::highlight(sub){background-color:color-mix(in srgb,var(--hot) 30%,transparent)}::highlight(term){text-decoration:underline dotted var(--hot) 1px;text-underline-offset:.22em}::highlight(hit){background-color:var(--hot);color:var(--on)}
+.chrome{position:absolute;left:0;right:0;background:var(--up);z-index:3;transition:transform .18s}
+#top{top:0;padding:calc(6px + var(--t)) 8px 6px;display:flex;align-items:center;gap:2px}#top b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400;padding:0 6px}#top button{width:44px;display:grid;place-items:center}
+#bot{bottom:0;padding:10px 12px calc(8px + var(--b))}#nav{display:flex}#nav button{flex:1;display:grid;justify-items:center;gap:3px;font-size:13px;padding:6px 0}
+#ran{display:flex;align-items:center;gap:12px;padding:0 6px;font-size:14px;color:var(--dim)}input[type=range]{flex:1;width:100%;accent-color:var(--hot);height:44px;margin:0}
+.off #top{transform:translateY(-101%)}.off #bot{transform:translateY(101%)}.off .chrome{visibility:hidden}
+svg.i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#selbar{position:absolute;left:10px;right:10px;bottom:calc(34px + var(--b));background:var(--up2);border-radius:14px;display:flex;overflow-x:auto;z-index:4;padding:4px}#selbar button{flex:1 0 auto;padding:0 13px;font-size:15px}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(40px + var(--b));max-width:520px;margin:auto;background:var(--up2);border-radius:12px;padding:8px 8px 8px 16px;z-index:20;display:flex;align-items:center;gap:12px;font-size:15px;min-height:52px}#toast span{flex:1}
+#velo{position:fixed;inset:0;background:#000;pointer-events:none;z-index:50;opacity:0}
+</style>
+<section id="read" class="off" hidden aria-label="Lectura">
+<div id="page" tabindex="-1"><div id="flow"></div></div>
+<div id="pie"><span id="p1"></span><span id="p2"></span></div>
+<div id="selbar" hidden></div>
+<div class="chrome" id="top"><button id="volver" aria-label="Biblioteca"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="tit"></b><button id="bBus" aria-label="Buscar"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><button id="bMar" aria-label="Marcar esta página"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button><button id="bAa" aria-label="Letra y luz" style="font:600 20px Literata,serif">Aa</button></div>
+<div class="chrome" id="bot"><div id="ran"><input type="range" id="rg" min="0" max="1000" aria-label="Avance del libro"><span id="rgt"></span></div><nav id="nav"></nav></div>
+</section>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5)}#sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:88%;max-width:760px;margin:auto;background:var(--up);border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}#sheet.full>div{height:calc(100% - var(--t) - 10px);max-height:none}
+#sh{display:flex;align-items:center;gap:8px;padding:10px 8px 4px 18px}#sh h2{flex:1;font-size:22px}#sh button{width:44px;font-size:26px}
+#sb{overflow-y:auto;padding:6px 18px calc(26px + var(--b));overscroll-behavior:contain;flex:1}
+.row{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}.row small{display:block;color:var(--dim);font-size:14px;line-height:1.4}.row.now{color:var(--hot)}.row.lock{color:var(--dim)}
+.in{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:16px;min-height:46px}textarea.in{min-height:92px;resize:vertical;display:block}
+.foto{display:block;max-width:100%;max-height:38vh;border-radius:10px;margin:4px auto 12px}.row.cf{min-height:86px;position:relative;padding-left:66px}.mini{position:absolute;left:0;top:12px;width:52px;height:62px;object-fit:cover;border-radius:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:10px -18px;padding:2px 18px;scrollbar-width:none}.chips button{flex:none;padding:0 14px;border-radius:22px;background:var(--up2);font-size:15px}.chips [aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
+.nt{padding:10px 0;border-bottom:1px solid var(--line)}.nt small{display:block;color:var(--dim);font-size:13px}.grp{margin:22px 0 4px;font-size:17px;font-weight:700}
+.fld{display:flex;align-items:center;gap:14px;min-height:52px}.fld>span:first-child{flex:0 0 96px}.fld>b{flex:none;width:44px;text-align:right;font-weight:400;color:var(--dim)}
+.tog{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--line)}.tog span{flex:1}.tog small{display:block;color:var(--dim);font-size:14px;line-height:1.35}.tog i{flex:none;width:48px;height:28px;border-radius:14px;background:var(--up2);position:relative}.tog i::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:var(--dim);top:3px;left:3px;transition:left .15s}.tog[aria-checked=true] i{background:var(--hot)}.tog[aria-checked=true] i::after{left:23px;background:var(--on)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.stat{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin:12px 0 22px}.stat b{display:block;font:600 28px/1.1 Literata,serif}.stat span{color:var(--dim);font-size:14px}
+#zm{position:relative;height:46vh;min-height:250px;margin:0 -18px 12px;overflow:hidden;background:#0d0c0b;touch-action:none}#zm>div{position:absolute;transform-origin:0 0;display:flex}#zm img{display:block;pointer-events:none;-webkit-user-select:none;user-select:none}
+.pin{position:absolute;width:0;height:0}.pin i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#d8d2c8;border:2px solid #1b1512}.pin.aq i{width:20px;height:20px;left:-10px;top:-10px;background:var(--hot)}.pin em{position:absolute;left:0;bottom:12px;transform:translateX(-50%);white-space:nowrap;background:#1b1512;color:#eadfd2;font:400 13px/1 "Atkinson Hyperlegible",sans-serif;padding:4px 7px;border-radius:6px}.pin.aq em{bottom:15px;background:var(--hot);color:#1c1310;font-weight:700}
+.aqui{background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:14px}.aqui b{font:600 19px/1.25 Literata,serif;display:block}
+.pel{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px}.pel>i{position:relative;background:linear-gradient(var(--line),var(--line)) center/2px 100% no-repeat}.pel>i::after{content:"";position:absolute;left:4px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--hot)}.pel:last-child>i{background-size:2px 12px;background-position:center top}.pel p{padding-bottom:14px}.pel small{display:block;color:var(--dim);font-size:15px;line-height:1.4}
+.lams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.lams img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;display:block}
+.rk{display:flex;align-items:center;border-bottom:1px solid var(--line)}.rk b{width:28px;color:var(--hot)}.rk span{flex:1}.rk button{width:42px;font-size:19px}
+.cla{white-space:pre-wrap;padding:14px;background:var(--bg);border-radius:12px;margin-top:12px}mark{background:color-mix(in srgb,var(--hot) 35%,transparent);color:inherit}
+</style>
+<section id="sheet" hidden role="dialog" aria-modal="true"><div><div id="sh"><h2 id="st"></h2><button id="sx" aria-label="Cerrar">×</button></div><div id="sb"></div></div></section>
+<div id="toast" role="status" hidden></div><div id="velo"></div>
+<script src="pack.js"></script>
+<script src="epub.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
