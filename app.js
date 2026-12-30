@@ -95,7 +95,15 @@ async function ponFicha(f) {
 }
 
 /* ---------- abrir ---------- */
-const keyOf = t => t.match(/^(\d+)\b/)?.[1] || (t.match(/^(?:I|Interludio)[.\- ]+(\d+)/) ? "I." + t.match(/(\d+)/)[1] : t.match(/^(Preludio|Prólogo|Epílogo)/)?.[1] || "");
+const SUELTOS = { preludio: "Preludio", prelude: "Preludio", "prólogo": "Prólogo", prologue: "Prólogo", "epílogo": "Epílogo", epilogue: "Epílogo" };
+const keyOf = t => { // «12», «Capítulo 12», «Chapter 12», «Interlude 3», «Extra Chapter»… Igual que clave() en ficha.py
+  let m = t.match(/^(?:(?:cap[ií]tulo|chapter)\s+)?(\d+)\b/i); if (m) return m[1];
+  m = t.match(/^(?:I[.\- ]+|(?:Interludio|Interlude)[.\- ]+)(\d+)/); if (m) return "I." + m[1];
+  m = t.match(/^(Preludio|Prelude|Prólogo|Prologue|Epílogo|Epilogue)/); if (m) return SUELTOS[m[1].toLowerCase()];
+  return /^(?:extra chapter|cap[ií]tulo extra)/i.test(t) ? "Extra" : "";
+};
+const nomCap = k => /^\d/.test(k) ? "capítulo " + k : /^I\./.test(k) ? "interludio " + k.slice(2) : k === "Extra" ? "capítulo extra" : k.toLowerCase();
+const idioma = t => { const s = t.slice(t.length >> 2, (t.length >> 2) + 40000), n = r => (s.match(r) || []).length; return n(/\b(?:the|and|was|of)\b/gi) > n(/\b(?:que|los|una|del)\b/gi) ? "en" : "es"; };
 async function abrir(id) {
   const f = await get("f", "b" + id); if (!f) return toast("El archivo no está en este dispositivo. Tu avance y tus notas sí.", "Cargar EPUB", () => $("file").click());
   let malas = 0; if (Object.values(f.imgs).some(o => o instanceof Blob)) { const n = {}; for (const [k, o] of Object.entries(f.imgs)) { const x = malas > 1 ? null : await bytes(o); x ? n[k] = x : malas++; } f.imgs = n; if (!malas) put("f", "b" + id, f).catch(() => {}); }
@@ -134,7 +142,7 @@ function medir() {
   F.style.cssText = S.modo === "pag" ? `column-width:${W}px;column-gap:${G}px;column-fill:auto;height:${H}px` : "";
 }
 function pinta(i) {
-  cur = i; F.innerHTML = K.parts[i].h; F.lang = "es";
+  cur = i; F.innerHTML = K.parts[i].h; F.lang = K.lang ||= idioma(K.full);
   for (const im of F.querySelectorAll("img")) { const s = im.dataset.s; if (K.imgs[s]) { im.src = img(s); im.onload = () => { if (im.naturalHeight > im.naturalWidth) im.classList.remove("cab"); clearTimeout(rel); rel = setTimeout(() => cur === i && situa(B.pos), 30); }; } else im.remove(); }
   N = []; let s = 0; const w = document.createTreeWalker(F, 4), reg = (B.rep || []).filter(r => r[0]).map(([a, b]) => [new RegExp(rx(a), "g"), b]);
   for (let n; n = w.nextNode();) { const l = n.length; N.push({ n, s, l }); s += l; for (const [a, b] of reg) if (a.test(n.data)) n.data = n.data.replace(a, b); }
@@ -243,7 +251,7 @@ function descuadre() {
 const aviso = t => el("div", { class: "aqui" }, el("p", { text: t }), el("div", { class: "acts", style: "margin-bottom:0" }, btn("Decir por dónde voy", porDonde, "hot")));
 
 /* ---------- índice ---------- */
-const oculto = h => (h.k ? (/^\d/.test(h.k) ? "Capítulo " + h.k : /^I\./.test(h.k) ? "Interludio " + h.k.slice(2) : h.k) : "Sección " + (h.n + 1)), titulo = h => S.on.oculta && h.a > B.far + 3 ? oculto(h) : h.t;
+const oculto = h => (h.k ? nomCap(h.k).replace(/^./, c => c.toUpperCase()) : "Sección " + (h.n + 1)), titulo = h => S.on.oculta && h.a > B.far + 3 ? oculto(h) : h.t;
 function indice() {
   const c = chOf(A); sheet("Índice", [B.bms.length > 0 && el("p", { class: "grp", text: "Tus marcadores" }), B.bms.sort((a, b) => a.g - b.g).map(m => row(m.t || "Lámina", chOf(m.g)?.t, () => ir(m.g))), B.bms.length > 0 && el("p", { class: "grp", text: "Capítulos" }),
   K.ch.map(h => { const q = K.pack?.caps[h.k]?.split("|"); return row(titulo(h), h.a <= B.far + 3 && q ? `${q[1]} · ${q[2]}` : mins((h.b - h.a) / S.cpm), () => ir(h.a), h === c ? "now" : h.a > B.far + 3 ? "lock" : ""); })], 1);
@@ -268,7 +276,7 @@ const trozo = (g, n, w = 70) => { const a = Math.max(0, g - w), t = K.full.slice
 function carta(e) {
   const v = veces(e.re), ns = e.notes.filter(n => hecho(n[0])), rep = e.name;
   const ft = foto(e);
-  sheet(e.name, [ft && el("img", { class: "foto lam", src: ft, alt: "Imagen de " + e.name }), e.type && el("p", { class: "dim s", text: TIP[e.type] }), ns.map(([k, t]) => el("div", { class: "nt" }, el("small", { text: k ? "Tras " + (/^\d/.test(k) ? "el capítulo " + k : /^I\./.test(k) ? "el interludio " + k.slice(2) : "el " + k.toLowerCase()) : "De entrada" }), t)), e.own && el("div", { class: "nt", text: e.own.text }),
+  sheet(e.name, [ft && el("img", { class: "foto lam", src: ft, alt: "Imagen de " + e.name }), e.type && el("p", { class: "dim s", text: TIP[e.type] }), ns.map(([k, t]) => el("div", { class: "nt" }, el("small", { text: k ? "Tras el " + nomCap(k) : "De entrada" }), t)), e.own && el("div", { class: "nt", text: e.own.text }),
   el("div", { class: "acts" }, e.own ? btn("Editar", () => propia(e.name, e.own)) : btn("Añadir nota mía", () => propia(e.name, null, e.type)), btn(K.fotos[e.name] ? "Cambiar imagen" : "Poner imagen", () => ponFoto(e)), K.fotos[e.name] && btn("Quitar imagen", async () => { delete K.fotos[e.name]; await put("f", "p" + B.id, K.fotos).catch(() => {}); carta(e); }), S.on.cla && K.sample && btn("Preguntar a Claude", () => claudia(`¿Quién o qué es ${rep} según lo que he leído?`, rep, 1))),
   el("p", { class: "grp", text: v.length ? `Sale ${v.length} ${v.length === 1 ? "vez" : "veces"} en lo que has leído` : "Todavía no ha salido" }), (v.length > 7 ? [v[0], ...v.slice(-6).reverse()] : v).map((g, i) => row(trozo(g, rep.length), (i ? "" : "Primera vez · ") + (chOf(g)?.t || ""), () => { ir(g); hit(g, g + rep.length); }))]);
 }
@@ -289,7 +297,7 @@ function visor(ims, pins, onTap) { // zoom con dos dedos, arrastre y doble toque
   const ap = () => { const r = z.getBoundingClientRect(); s = clamp(s, mn, mn * 9); const W = nw * s, H = nh * s; x = W < r.width ? (r.width - W) / 2 : clamp(x, r.width - W, 0); y = H < r.height ? (r.height - H) / 2 : clamp(y, r.height - H, 0); w.style.transform = `translate(${x}px,${y}px) scale(${s})`; for (const p of w.querySelectorAll(".pin")) p.style.transform = `scale(${1 / s})`; };
   const zo = (k, cx, cy) => { const n = clamp(s * k, mn, mn * 9); x = cx - (cx - x) * n / s; y = cy - (cy - y) * n / s; s = n; ap(); };
   Promise.all(ims.map(src => { const i = el("img", { class: "lam", alt: "" }); i.src = img(src); w.append(i); return i.decode().then(() => i, () => i); })).then(l => { nh = l[0].naturalHeight || 1; nw = 0; for (const i of l) { const a = i.naturalWidth * nh / (i.naturalHeight || 1); i.style.height = nh + "px"; i.style.width = a + "px"; nw += a; } w.style.width = nw + "px"; w.style.height = nh + "px"; const r = z.getBoundingClientRect(); mn = Math.min(r.width / nw, r.height / nh); s = nw > nh ? Math.min(r.height / nh, mn * 2) : r.width / nw; const q = pins.find(p => p.aq); x = q ? r.width / 2 - q.x / 100 * nw * s : 0; y = q ? r.height / 2 - q.y / 100 * nh * s : 0; pon(pins); ap(); });
-  const pon = l => { w.querySelectorAll(".pin").forEach(p => p.remove()); for (const p of l) w.append(el("div", { class: "pin" + (p.aq ? " aq" : ""), style: `left:${p.x}%;top:${p.y}%` }, el("i"), el("em", { text: p.t }))); };
+  const pon = l => { w.querySelectorAll(".pin").forEach(p => p.remove()); for (const p of l) w.append(el("div", { class: "pin" + (p.aq ? " aq" : "") + (p.x < 9 ? " iz" : p.x > 91 ? " de" : "") + (p.y < 10 ? " ab" : ""), style: `left:${p.x}%;top:${p.y}%` }, el("i"), el("em", { text: p.t }))); };
   let d0, mv, lt = 0; z.onpointerdown = e => { z.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); if (ps.size === 1) mv = 0; d0 = 0; };
   z.onpointermove = e => { const p = ps.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; mv += Math.abs(dx) + Math.abs(dy); const r = z.getBoundingClientRect(); if (ps.size === 2) { const [a, b] = [...ps.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0) zo(d / d0, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); d0 = d; } else { x += dx; y += dy; ap(); } };
   z.onpointerup = z.onpointercancel = e => { ps.delete(e.pointerId); d0 = 0; if (e.type === "pointerup" && mv < 8 && !ps.size) { const r = z.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top; if (onTap?.((cx - x) / s / nw * 100, (cy - y) / s / nh * 100)) return; if (now() - lt < 320) zo(s > mn * 2.6 ? .01 : 2.4, cx, cy); lt = now(); } };
@@ -306,6 +314,7 @@ function mapa(ponn) {
   mSel = clamp(mSel, 0, Math.max(0, M.length - 1)); const m = M[mSel];
   if (m) {
     const seen = {}; if (m.pins) for (const c of K.ch) if (c.a <= B.far) { const k = pk.caps[c.k]?.split("|")[3]; if (k) seen[k] = 1; }
+    if (m.pins) for (const [k, p] of Object.entries(m.pins)) if (p[3] && vis().some(e => e.name === p[3])) seen[k] = 1; // lugares que solo se nombran
     const lp = () => [...Object.keys(seen).filter(k => m.pins[k]).map(k => ({ t: m.pins[k][0], x: m.pins[k][1], y: m.pins[k][2], aq: q?.[3] === k })), ...(B.pins || []).filter(p => p.m === m.im[0]).map(p => ({ t: p.t, x: p.x, y: p.y }))].sort((a, b) => !!a.aq - !!b.aq);
     if (M.length > 1) out.push(el("div", { class: "chips" }, M.map((x, i) => el("button", { "aria-pressed": i === mSel, text: x.t, onclick: () => { mSel = i; mapa(); } }))));
     out.push(visor(m.im, lp(), (x, y) => { if (!ponn) return false; const t = ponn; (B.pins ||= []).push({ m: m.im[0], t, x, y }); save(B); mapa(); return true; }));

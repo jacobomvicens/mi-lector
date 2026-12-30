@@ -29,10 +29,10 @@ Una ficha es un JSON con lo que el lector sabe de un libro. Se carga en el móvi
 | `base` | Entradas visibles desde el primer momento. Solo conceptos sin spoilers |
 | `hilos` | Letra → nombre y color de cada línea argumental |
 | `caps` | Capítulo → `hilo\|a quién seguimos\|dónde\|chincheta` (chincheta puede ir vacía) |
-| `mapas` | `im`: nombre de imagen sin extensión; varias se pegan en horizontal. `pins`: nombre, x %, y %. Visible con `libre: 1`, tras el capítulo `tras`, o cuando la lámina ya ha salido en el libro |
+| `mapas` | `im`: nombre de imagen sin extensión; varias se pegan en horizontal. `pins`: nombre, x %, y % y, si es un sitio que solo se nombra, la entrada del glosario que lo hace salir (`["Roma", 40, 55, "Roma"]`). Las demás salen al empezar un capítulo que las lleve en `caps`. El mapa es visible con `libre: 1`, tras el capítulo `tras`, o cuando la lámina ya ha salido en el libro |
 | `fotos` | Entrada del glosario → imagen, o `[imagen, capítulo]` para que salga tras terminarlo |
 | `glos` | `tipo`: persona, lugar, mundo o poder. `formas`: cómo aparece escrito. `mayus: false` ignora mayúsculas. `min`: no buscarlo antes de ese capítulo. `notas`: `[capítulo que hay que TERMINAR, texto]`; la primera lleva `""` y se ve cuando el nombre sale por primera vez |
 | `poder` | Título y peldaños `[capítulo, nombre, explicación]` |
 | `fuentes` | De dónde sale cada imagen descargada. Obligatorio |
 
-Claves de capítulo: el número (`"12"`), `"I.3"` para interludios, `"Preludio"`, `"Prólogo"`, `"Epílogo"`. Son las de `indice.json`.
+Claves de capítulo: el número (`"12"`), `"I.3"` para interludios, `"Preludio"`, `"Prólogo"`, `"Epílogo"`, `"Extra"`. Valen también los títulos en inglés («Chapter 12» es `"12"`, «Prologue» es `"Prólogo"`, «Extra Chapter» es `"Extra"`). Son las de `indice.json`.

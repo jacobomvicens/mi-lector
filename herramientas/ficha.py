@@ -10,12 +10,13 @@ import xml.etree.ElementTree as ET
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
 def clave(t):  # igual que keyOf en app.js
-    m = re.match(r"(\d+)\b", t)
+    m = re.match(r"(?:(?:cap[ií]tulo|chapter)\s+)?(\d+)\b", t, re.I)
     if m: return m[1]
-    m = re.match(r"(?:I|Interludio)[.\- ]+(\d+)", t)
+    m = re.match(r"(?:I|Interludio|Interlude)[.\- ]+(\d+)", t)
     if m: return "I." + m[1]
-    m = re.match(r"(Preludio|Prólogo|Epílogo)", t)
-    return m[1] if m else ""
+    m = re.match(r"(Preludio|Prelude|Prólogo|Prologue|Epílogo|Epilogue)", t)
+    if m: return {"Prelude": "Preludio", "Prologue": "Prólogo", "Epilogue": "Epílogo"}.get(m[1], m[1])
+    return "Extra" if re.match(r"extra chapter|cap[ií]tulo extra", t, re.I) else ""
 def nombre(t): return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", t.lower()).encode("ascii", "ignore").decode()).strip("-") or "libro"
 def tag(e): return e.tag.split("}")[-1]
 
@@ -82,7 +83,12 @@ def comprobar(d):
         if i in web and i not in f.get("fuentes", {}): mal.append(f"imagen «{i}»: falta su procedencia en fuentes")
     for m in f.get("mapas", []):
         cap(m.get("tras"), "mapa " + m["t"])
+        for k, p in m.get("pins", {}).items():
+            if len(p) > 3 and p[3] not in {g["nombre"] for g in f.get("glos", [])}: mal.append(f"mapa {m['t']}, chincheta {k}: no hay ninguna entrada «{p[3]}» en el glosario")
+            if len(p) < 4 and k not in {v.split("|")[-1] for v in f.get("caps", {}).values()}: avisos.append(f"mapa {m['t']}: la chincheta {k} no saldrá nunca (ni está en caps ni apunta a una entrada)")
         if any(i in web for i in m["im"]) and not (m.get("libre") or m.get("tras")): mal.append(f"mapa {m['t']}: una imagen web necesita «libre» o «tras»")
+    for n in f.get("fotos", {}):
+        if n not in {g["nombre"] for g in f.get("glos", [])}: mal.append(f"fotos: «{n}» no es una entrada del glosario")
     print("\n".join("- " + x for x in mal) if mal else "Ficha correcta"); print("".join(f"Aviso: {x}\n" for x in avisos), end=""); return not mal, f, web, set(usadas)
 
 def empaquetar(d):

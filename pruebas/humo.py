@@ -7,15 +7,16 @@ from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 PNG = (RAIZ / "iconos/icono-512.png").read_bytes()
 
+TIT = lambda i: {0: "Chapter 1: Parte 1", 7: "Extra Chapter: Parte 8"}.get(i, f"{i+1}. Parte {i+1}")  # también títulos en inglés
 def epub():
     b = io.BytesIO(); z = zipfile.ZipFile(b, "w"); n = 8
     z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="O/c.opf"/></rootfiles></container>')
     z.writestr("O/c.opf", '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Libro de prueba</dc:title><dc:creator>Nadie</dc:creator></metadata><manifest><item id="n" href="t.ncx" media-type="application/x-dtbncx+xml"/><item id="i" href="i.png" media-type="image/png"/>' + "".join(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>' for i in range(n)) + "</manifest><spine>" + "".join(f'<itemref idref="c{i}"/>' for i in range(n)) + "</spine></package>")
-    z.writestr("O/t.ncx", '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>' + "".join(f'<navPoint><navLabel><text>{i+1}. Parte {i+1}</text></navLabel><content src="c{i}.xhtml"/></navPoint>' for i in range(n)) + "</navMap></ncx>")
+    z.writestr("O/t.ncx", '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>' + "".join(f'<navPoint><navLabel><text>{TIT(i)}</text></navLabel><content src="c{i}.xhtml"/></navPoint>' for i in range(n)) + "</navMap></ncx>")
     z.writestr("O/i.png", PNG)
     for i in range(n):
         ps = "".join(f"<p>Frase {k} del capítulo {i+1}: aquella tarde Marta cruzó el puente y vio a Tomás junto al faro, sin decir nada.</p>" for k in range(60))
-        z.writestr(f"O/c{i}.xhtml", f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><h2>{i+1}. Parte {i+1}</h2><p><img src="i.png" alt=""/></p>{ps}</body></html>')
+        z.writestr(f"O/c{i}.xhtml", f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><h2>{TIT(i)}</h2><p><img src="i.png" alt=""/></p>{ps}</body></html>')
     z.close(); return b.getvalue()
 
 def publicacion():
@@ -58,11 +59,11 @@ def prueba(b, url, tmp, f):
     fx = [sys.executable, str(RAIZ / "herramientas/ficha.py")]; subprocess.run(fx + ["extraer", str(f)], check=True); d = RAIZ / "trabajo/libro-de-prueba"
     (d / "imagenes_web/isla.png").write_bytes(PNG)
     # «Tom» solo está dentro de «Tomás»: no debe salir en el glosario
-    (d / "ficha.json").write_text(json.dumps({"app": "mi-lector-ficha", "v": 1, "libro": {"titulo": "Libro de prueba", "autor": "Nadie"}, "desde": "1", "base": [], "hilos": {"M": ["Marta", "#8fb3c9"]}, "caps": {"1": "M|Marta|El puente|puente"}, "mapas": [{"t": "La isla", "libre": 1, "im": ["isla"], "pins": {"puente": ["El puente", 40, 60]}}], "fotos": {"Marta": "isla", "Tomás": ["isla", "8"]}, "glos": [{"nombre": "Marta", "tipo": "persona", "notas": [["", "Cruza el puente."], ["8", "SPOILER"]]}, {"nombre": "Tomás", "tipo": "persona", "notas": [["", "Está junto al faro."]]}, {"nombre": "Tom", "tipo": "persona", "notas": [["", "NOMBRE CORTO"]]}], "poder": [["Faros", [["8", "Último", "SPOILER"]]]], "fuentes": {"isla": "prueba"}}), "utf8")
+    (d / "ficha.json").write_text(json.dumps({"app": "mi-lector-ficha", "v": 1, "libro": {"titulo": "Libro de prueba", "autor": "Nadie"}, "desde": "1", "base": [], "hilos": {"M": ["Marta", "#8fb3c9"]}, "caps": {"1": "M|Marta|El puente|puente"}, "mapas": [{"t": "La isla", "libre": 1, "im": ["isla"], "pins": {"puente": ["El puente", 40, 60], "faro": ["El faro", 20, 20, "Tomás"], "cueva": ["La cueva", 70, 20, "Tom"]}}], "fotos": {"Marta": "isla", "Tomás": ["isla", "Extra"]}, "glos": [{"nombre": "Marta", "tipo": "persona", "notas": [["", "Cruza el puente."], ["Extra", "SPOILER"]]}, {"nombre": "Tomás", "tipo": "persona", "notas": [["", "Está junto al faro."]]}, {"nombre": "Tom", "tipo": "persona", "notas": [["", "NOMBRE CORTO"]]}], "poder": [["Faros", [["Extra", "Último", "SPOILER"]]]], "fuentes": {"isla": "prueba"}}), "utf8")
     subprocess.run(fx + ["empaquetar", str(d)], check=True); fi = RAIZ / "trabajo/libro-de-prueba.ficha.json"
     g.set_input_files("#file", str(fi)); g.wait_for_timeout(400); g.click("text=Seguir"); g.wait_for_timeout(500)
     abre = lambda n: (g.evaluate("document.getElementById('read').className=''"), g.click(f"#nav >> text={n}"), g.wait_for_timeout(500))
-    abre("Mapa"); assert g.evaluate("document.querySelector('#zm img').naturalWidth") == 512 and "El puente" in g.inner_text("#sb"), "mapa de la ficha"; g.click("#sx")
+    abre("Mapa"); assert g.evaluate("document.querySelector('#zm img').naturalWidth") == 512 and "El puente" in g.inner_text("#sb"), "mapa de la ficha"; m = g.inner_text("#zm"); assert "El puente" in m and "El faro" in m and "La cueva" not in m, "chinchetas del mapa"; g.click("#sx")
     abre("Glosario"); t = g.inner_text("#sb"); assert "Cruza el puente" in t and "SPOILER" not in t and g.locator("#sb .mini").count() == 1, "glosario de la ficha"
     assert "NOMBRE CORTO" not in t, "un nombre sale antes de tiempo por estar dentro de otra palabra"; g.click("#sx")
     abre("Poder"); assert "SPOILER" not in g.inner_text("#sb"), "poder adelantado"
