@@ -52,9 +52,9 @@ div.cov{display:grid;place-items:center;padding:10px;text-align:center;font:600 
 <style>
 #read{position:fixed;inset:0;background:var(--bg)}
 #page{position:absolute;overflow:hidden;color:var(--tx);-webkit-user-select:text;user-select:text;-webkit-touch-callout:none;outline:0}
-#page.sc{overflow-y:auto}
+#page.sc{overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}.salto{display:none}.sc .salto:not([hidden]){display:block;width:100%;min-height:52px}#ante{margin:0 0 12px}#sigu{margin:44px 0 30vh}
 #flow{height:100%;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);text-align:var(--al);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
-.sc #flow{height:auto;padding-bottom:35vh}
+.sc #flow{height:auto}
 #flow p{margin:0;text-indent:1.4em;orphans:2;widows:2}#flow h1,#flow h2,#flow h3,#flow h4,#flow h5,#flow h6{font:600 1.35em/1.25 Literata,serif;text-align:center;margin:1.2em 0 1em;text-indent:0;hyphens:none;-webkit-hyphens:none;break-after:avoid}
 #flow blockquote{margin:1.4em 6%}#flow .x-q{margin:1em 7%;font-size:.92em}#flow .x-c,#flow .x-c p{text-align:center;text-indent:0}#flow .x-r,#flow .x-r p{text-align:right;text-indent:0}#flow .x-i{font-style:italic}#flow .x-b{font-weight:600}#flow .x-g{margin-top:1.8em}#flow .x-n,#flow .x-n p{text-indent:0}
 #flow img{display:block;margin:0 auto;max-width:100%;max-height:var(--ph);break-inside:avoid;object-fit:contain}
@@ -72,7 +72,7 @@ svg.i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #velo{position:fixed;inset:0;background:#000;pointer-events:none;z-index:50;opacity:0}
 </style>
 <section id="read" class="off" hidden aria-label="Lectura">
-<div id="page" tabindex="-1"><div id="flow"></div></div>
+<div id="page" tabindex="-1"><button class="b salto" id="ante">Capítulo anterior</button><div id="flow"></div><button class="b salto" id="sigu">Capítulo siguiente</button></div>
 <div id="pie"><span id="p1"></span><span id="p2"></span></div>
 <div id="selbar" hidden></div>
 <div class="chrome" id="top"><button id="volver" aria-label="Biblioteca"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="tit"></b><button id="bBus" aria-label="Buscar"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><button id="bMar" aria-label="Marcar esta página"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button><button id="bAa" aria-label="Letra y luz" style="font:600 20px Literata,serif">Aa</button></div>

@@ -14,7 +14,7 @@ const idb = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open("mi
 const tx = async (s, m, f) => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction(s, m), q = f(t.objectStore(s)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
 const get = (s, k) => tx(s, "readonly", o => o.get(k)).catch(() => mem[s + k]);
 const put = (s, k, v) => { mem[s + k] = v; return tx(s, "readwrite", o => o.put(v, k)); };
-const DEF = { id: "ajustes", up: 0, tema: "noche", fs: 19, lh: 1.6, mg: 22, ff: "lit", just: true, modo: "pag", dim: 0, warm: 35, lam: "suave", cpm: 1000, on: { term: true, glos: true, map: true, pod: true, mis: true, est: true, cla: true, desc: true, oculta: true, pie: true } };
+const DEF = { id: "ajustes", up: 0, tema: "noche", fs: 19, lh: 1.6, mg: 22, ff: "lit", just: true, modo: "des", dim: 0, warm: 35, lam: "suave", cpm: 1000, on: { term: true, glos: true, map: true, pod: true, mis: true, est: true, cla: true, desc: true, oculta: true, pie: true } };
 let S = structuredClone(DEF), LB = {}, D = { id: "dias", up: 0, d: {} }, B = null, K = null; // ajustes, libros, días, libro abierto, contenido
 let cloud = null; const pend = {}, tim = {};
 // si el navegador no deja guardar (móvil lleno, por ejemplo), avisa como mucho una vez por minuto
@@ -138,12 +138,15 @@ function look() {
 function medir() {
   const c = getComputedStyle(R), px = v => { const d = el("div", { style: `position:fixed;height:${c.getPropertyValue(v) || "0px"}` }); document.body.append(d); const h = d.offsetHeight; d.remove(); return h; };
   const w = Math.min(innerWidth, 720), top = 22 + px("--t"), bot = 38 + px("--b"); W = Math.floor(w - 2 * S.mg); H = innerHeight - top - bot; const lh = S.fs * S.lh; H = Math.floor(H / lh) * lh; G = 40;
-  P.style.cssText = `left:${Math.floor((innerWidth - W) / 2)}px;width:${W}px;top:${top}px;height:${S.modo === "pag" ? H : innerHeight - top - bot}px`; P.className = S.modo === "pag" ? "" : "sc"; R.style.setProperty("--ph", Math.floor(H) + "px");
+  const lado = Math.floor((innerWidth - W) / 2); P.style.cssText = S.modo === "pag" ? `left:${lado}px;width:${W}px;top:${top}px;height:${H}px` : `left:0;width:100%;padding:0 ${lado}px;top:${top}px;height:${innerHeight - top - bot}px`; // al deslizar, los márgenes también responden al dedo
+  P.className = S.modo === "pag" ? "" : "sc"; R.style.setProperty("--ph", Math.floor(H) + "px");
   F.style.cssText = S.modo === "pag" ? `column-width:${W}px;column-gap:${G}px;column-fill:auto;height:${H}px` : "";
 }
+const vecino = d => { let i = cur + d; while (K.parts[i] && !K.parts[i].h) i += d; return K.parts[i] ? i : -1; }; // parte con texto anterior o siguiente
 function pinta(i) {
   cur = i; F.innerHTML = K.parts[i].h; F.lang = K.lang ||= idioma(K.full);
   for (const im of F.querySelectorAll("img")) { const s = im.dataset.s; if (K.imgs[s]) { im.src = img(s); im.onload = () => { if (im.naturalHeight > im.naturalWidth) im.classList.remove("cab"); clearTimeout(rel); rel = setTimeout(() => cur === i && situa(B.pos), 30); }; } else im.remove(); }
+  const s1 = vecino(1), esCap = j => K.ch.some(h => h.i === j); $("ante").hidden = vecino(-1) < 0; $("sigu").textContent = s1 < 0 ? "Terminar el libro" : esCap(s1) ? "Capítulo siguiente" : "Seguir leyendo"; $("ante").textContent = esCap(i) ? "Capítulo anterior" : "Parte anterior";
   N = []; let s = 0; const w = document.createTreeWalker(F, 4), reg = (B.rep || []).filter(r => r[0]).map(([a, b]) => [new RegExp(rx(a), "g"), b]);
   for (let n; n = w.nextNode();) { const l = n.length; N.push({ n, s, l }); s += l; for (const [a, b] of reg) if (a.test(n.data)) n.data = n.data.replace(a, b); }
 }
@@ -173,7 +176,7 @@ function pagina(h) {
 }
 function pie() {
   const h = chOf(A), vel = S.cpm, q = h ? Math.max(0, h.z - Z) / vel : 0; $("pie").hidden = !S.on.pie;
-  $("p1").textContent = h ? h.t : ""; const pg = S.modo === "pag" ? pagina(h) : 0; $("p2").textContent = `${pg ? `Pág. ${pg[0]} de ${pg[1]} · ` : ""}${q >= 1 ? Math.round(q) + " min · " : ""}${Math.floor(100 * A / K.full.length)} %`;
+  const pc = h ? clamp(Math.floor(100 * (Z - h.a) / Math.max(1, h.z - h.a)), 0, 100) : 0, lib = Math.floor(100 * A / K.full.length) + " %"; $("p1").textContent = h ? h.t : ""; const pg = S.modo === "pag" ? pagina(h) : 0; $("p2").textContent = `${pg ? `Pág. ${pg[0]} de ${pg[1]} · ` : ""}${!pg && h ? `Cap. ${pc} % · ` : ""}${q >= 1 ? Math.round(q) + " min · " : ""}${!pg ? "Libro " : ""}${lib}`;
   $("rg").value = 1000 * A / K.full.length; $("rgt").textContent = Math.floor(100 * A / K.full.length) + " %"; $("bMar").style.color = B.bms.some(m => m.g >= A && m.g < Math.max(Z, A + 1)) ? "var(--hot)" : "";
 }
 function goto_(g, salto) {
@@ -198,7 +201,11 @@ function pasa(d) {
   if (d > 0 && B.far >= K.cum[cur] + K.parts[cur].t.length - 3) B.far = Math.max(B.far, K.cum[i]);
   pinta(i); if (d > 0) B.pos = K.cum[i]; else B.pos = K.cum[i] + K.parts[i].t.length; situa(B.pos); B.pos = A; guarda();
 }
-let sct; P.addEventListener("scroll", () => { if (S.modo === "pag") { if (Math.abs(P.scrollLeft - pgN * (W + G)) > 2) P.scrollLeft = pgN * (W + G); return; } clearTimeout(sct); sct = setTimeout(() => { if (!B) return; const z = Z; visto(); tick(Math.max(0, Z - z)); B.pos = A; guarda(); }, 160); });
+let sct; P.addEventListener("scroll", () => { if (S.modo === "pag") { if (Math.abs(P.scrollLeft - pgN * (W + G)) > 2) P.scrollLeft = pgN * (W + G); return; } clearTimeout(sct); sct = setTimeout(() => { if (B) desliza(); }, 160); });
+// Al deslizar todo el texto pasa por la pantalla: si venía de lo leído, sigue siendo leer seguido aunque baje más de una pantalla de golpe
+function desliza() { const z = Z, seg = A <= B.far + 3; visto(); if (seg && Z > B.far) B.far = Z; tick(Math.max(0, Z - z)); B.pos = A; guarda(); }
+$("sigu").onclick = () => { clearTimeout(sct); desliza(); pasa(1); };
+$("ante").onclick = () => { clearTimeout(sct); const i = vecino(-1); tick(); hit(); if (i >= 0) goto_(K.cum[i]); };
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (B) { const g = B.pos; medir(); situa(g); } }, 150); });
 const refresca = () => { look(); if (B) { const g = B.pos; medir(); pinta(cur); situa(g); } save(S); };
 
@@ -219,7 +226,7 @@ let tx0, ty0, tt0, sw = 0;
 P.addEventListener("touchstart", e => { const t = e.touches[0]; tx0 = t.clientX; ty0 = t.clientY; tt0 = now(); }, { passive: true });
 P.addEventListener("touchend", e => { const t = e.changedTouches[0], dx = t.clientX - tx0, dy = t.clientY - ty0; if (S.modo === "pag" && now() - tt0 < 700 && Math.abs(dx) > 45 && Math.abs(dy) < Math.abs(dx) * .7 && getSelection().isCollapsed) { sw = now(); pasa(dx < 0 ? 1 : -1); } }, { passive: true });
 $("read").addEventListener("click", e => {
-  if (e.target.closest(".chrome,#selbar") || now() - sw < 400) return; if (!getSelection().isCollapsed) return getSelection().removeAllRanges();
+  if (e.target.closest(".chrome,#selbar,.salto") || now() - sw < 400) return; if (!getSelection().isCollapsed) return getSelection().removeAllRanges();
   if (!$("read").classList.contains("off")) return $("read").classList.add("off");
   const x = e.clientX / innerWidth, r = document.caretRangeFromPoint?.(e.clientX, e.clientY) || (p => p && { startContainer: p.offsetNode, startOffset: p.offset })(document.caretPositionFromPoint?.(e.clientX, e.clientY));
   if (S.modo === "pag" && x < .33) return pasa(-1); // la izquierda siempre va atrás, aunque haya un nombre o un subrayado
@@ -401,7 +408,7 @@ function letra() {
   const ch = (k, l) => el("div", { class: "chips" }, l.map(([v, t]) => el("button", { "aria-pressed": S[k] === v, text: t, onclick: () => { S[k] = v; refresca(); letra(); } }))), sl = (k, t, a, b, st, u = "") => { const o = el("b", { text: S[k] + u }), i = el("input", { type: "range", id: "r" + k, min: a, max: b, step: st, "aria-label": t }); i.value = S[k]; i.oninput = () => { S[k] = +i.value; o.textContent = S[k] + u; look(); }; i.onchange = refresca; return el("div", { class: "fld" }, el("span", { text: t }), i, o); };
   const y = $("sb").scrollTop; sheet("Letra y luz", [ch("tema", [["noche", "Noche"], ["negro", "Negro"], ["pizarra", "Pizarra"], ["sepia", "Sepia"]]), sl("fs", "Tamaño", 14, 34, 1), sl("dim", "Atenuar", 0, 65, 5, "%"), sl("warm", "Calidez", 0, 100, 5, "%"), sl("lh", "Interlínea", 1.3, 2.2, .1), sl("mg", "Márgenes", 12, 60, 2), ch("ff", [["lit", "Literata"], ["atk", "Muy legible"], ["geo", "Georgia"], ["sis", "Del móvil"]]), ch("modo", [["pag", "Por páginas"], ["des", "Deslizar"]]), ch("just", [[true, "Justificado"], [false, "A la izquierda"]]), ch("lam", [["suave", "Láminas suaves"], ["inv", "Láminas en negativo"]])]); $("sb").scrollTop = y;
 }
-const FN = [["glos", "Glosario", "Personas, lugares y términos que ya han salido"], ["term", "Términos tocables", "Subraya con puntos los nombres del glosario"], ["map", "Mapa", "Mapas, chinchetas e hilos de la historia"], ["pod", "Niveles de poder", "Sistemas de poder y tu clasificación"], ["mis", "Teorías y misterios", "Cuaderno de pistas"], ["est", "Estadísticas", "Tiempo de lectura, racha y ritmo"], ["cla", "Preguntar a Claude", "Resúmenes y dudas sobre lo leído"], ["oculta", "Ocultar títulos futuros", "El índice no enseña los nombres de capítulos sin leer"], ["pie", "Pie de página", "Capítulo, página, minutos que quedan y porcentaje"], ["desc", "Aviso de descanso", "Cada media hora, para la vista"]];
+const FN = [["glos", "Glosario", "Personas, lugares y términos que ya han salido"], ["term", "Términos tocables", "Subraya con puntos los nombres del glosario"], ["map", "Mapa", "Mapas, chinchetas e hilos de la historia"], ["pod", "Niveles de poder", "Sistemas de poder y tu clasificación"], ["mis", "Teorías y misterios", "Cuaderno de pistas"], ["est", "Estadísticas", "Tiempo de lectura, racha y ritmo"], ["cla", "Preguntar a Claude", "Resúmenes y dudas sobre lo leído"], ["oculta", "Ocultar títulos futuros", "El índice no enseña los nombres de capítulos sin leer"], ["pie", "Pie de página", "Capítulo, por dónde vas, minutos que quedan y porcentaje"], ["desc", "Aviso de descanso", "Cada media hora, para la vista"]];
 const funciones = () => sheet("Funciones", FN.map(([k, t, s]) => el("button", { class: "tog", role: "switch", "aria-checked": S.on[k], onclick: e => { S.on[k] = !S.on[k]; e.currentTarget.setAttribute("aria-checked", S.on[k]); save(S); nav(); pie(); marcas(); } }, el("span", {}, t, el("small", { text: s })), el("i"))));
 
 /* ---------- copia de seguridad (avance, notas, ajustes e imágenes propias; nunca los libros) ---------- */
@@ -436,6 +443,7 @@ function recuerdaCopia() {
 let smp = null;
 const start = async d => {
   look(); try { for (const o of await tx("k", "readonly", s => s.getAll()) || []) if (o.id === "ajustes") S = { ...DEF, ...o, on: { ...DEF.on, ...o.on } }; else if (o.id === "dias") D = o; else LB[o.id] = o; } catch {}
+  if (!S.des1) { S.des1 = 1; S.modo = "des"; if (S.up) save(S); } // desde lector-5 se lee deslizando; se cambia una sola vez y luego manda lo que elija el usuario
   for (const b of Object.values(LB)) try { const l = JSON.parse(localStorage.getItem("pos-" + b.id)); if (l && l[2] > (b.pt || b.up)) [b.pos, b.far, b.pt] = l; } catch {}
   look(); lib(); if (d?.b && LB[d.b]) await abrir(d.b); else recuerdaCopia(); sync(); try { smp = await window.claude?.use?.("sample") || null; if (K) K.sample = smp; } catch {}
 };

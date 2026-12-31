@@ -37,6 +37,13 @@ def prueba(b, url, tmp, f):
     c = b.new_context(viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True, accept_downloads=True); g = c.new_page(); g.on("pageerror", lambda e: errores.append(str(e)))
     g.goto(url); g.wait_for_timeout(1200); g.set_input_files("#file", str(f)); g.wait_for_selector("#read:not([hidden])"); g.wait_for_timeout(500)
     g.click("text=Empiezo ahora"); g.wait_for_timeout(300)
+    # deslizando: capítulo entero, llegar al final de golpe cuenta como leído y hay botones para cambiar de capítulo
+    baja = lambda y: (g.evaluate("y => { const p = document.getElementById('page'); p.scrollTop = y < 0 ? p.scrollHeight : y; }", y), g.wait_for_timeout(350)); leido = lambda: g.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('pos-'))))[1]")
+    cap = g.inner_text("#p1"); assert g.evaluate("document.getElementById('page').className") == "sc" and not g.locator("#ante").is_visible(), "modo de deslizar"
+    baja(900); medio = leido(); baja(-1); assert "Cap. 100 %" in g.inner_text("#p2") and leido() > medio > 0, "deslizar no apunta lo leído"
+    g.tap("#sigu"); g.wait_for_timeout(300); assert g.inner_text("#p1") != cap and g.evaluate("document.getElementById('page').scrollTop") == 0, "capítulo siguiente"
+    g.tap("#ante"); g.wait_for_timeout(300); assert g.inner_text("#p1") == cap and g.evaluate("document.getElementById('page').scrollTop") == 0, "capítulo anterior"
+    g.evaluate("document.getElementById('read').className=''"); g.click("#bAa"); g.click("text=Por páginas"); g.wait_for_timeout(300); g.click("#sx"); g.evaluate("document.getElementById('read').className='off'"); g.wait_for_timeout(300)
     for _ in range(5): g.touchscreen.tap(350, 600); g.wait_for_timeout(80)
     # tocar a la izquierda va atrás siempre, también al capítulo anterior, y el pie dice la página
     pag = lambda: [int(x) for x in re.search(r"Pág\. (\d+) de (\d+)", g.inner_text("#p2")).groups()]; tocar = lambda x: (g.touchscreen.tap(x, 400), g.wait_for_timeout(120))
