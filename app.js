@@ -164,9 +164,16 @@ function visto(av) {
   if (av || A <= B.far + 3) if (A <= B.far + 3 && Z > B.far) B.far = Z;
   pie();
 }
+// Página dentro del capítulo. Si el capítulo ocupa varios archivos, las páginas de los otros se calculan por su longitud.
+function pagina(h) {
+  const c = K.cum[cur], L = K.parts[cur].t.length, est = (a, b) => { let s = 0; for (let i = a; i < b; i++) if (K.parts[i].h) s += Math.max(1, Math.ceil(K.parts[i].t.length * pgT / Math.max(L, 1))); return s; };
+  if (!h) return [pgN + 1, pgT];
+  const a = h.a > c ? sitio(h.a - c) : 0, z = h.z < c + L ? Math.max(a, sitio(Math.max(0, h.z - 2 - c))) : pgT - 1, pre = h.a < c ? est(loc(h.a), cur) : 0, post = h.z > c + L + 1 ? est(cur + 1, loc(h.z - 2) + 1) : 0;
+  return [pre + Math.max(0, pgN - a) + 1, pre + Math.max(z, pgN) - a + 1 + post];
+}
 function pie() {
   const h = chOf(A), vel = S.cpm, q = h ? Math.max(0, h.z - Z) / vel : 0; $("pie").hidden = !S.on.pie;
-  $("p1").textContent = h ? h.t : ""; $("p2").textContent = `${q >= 1 ? Math.round(q) + " min · " : ""}${Math.floor(100 * A / K.full.length)} %`;
+  $("p1").textContent = h ? h.t : ""; const pg = S.modo === "pag" ? pagina(h) : 0; $("p2").textContent = `${pg ? `Pág. ${pg[0]} de ${pg[1]} · ` : ""}${q >= 1 ? Math.round(q) + " min · " : ""}${Math.floor(100 * A / K.full.length)} %`;
   $("rg").value = 1000 * A / K.full.length; $("rgt").textContent = Math.floor(100 * A / K.full.length) + " %"; $("bMar").style.color = B.bms.some(m => m.g >= A && m.g < Math.max(Z, A + 1)) ? "var(--hot)" : "";
 }
 function goto_(g, salto) {
@@ -187,7 +194,7 @@ function pasa(d) {
   tick(d > 0 ? Z - A : 0); hit(); getSelection().removeAllRanges(); const n = K.parts.length;
   if (S.modo === "pag" && pgN + d >= 0 && pgN + d < pgT) { pgN += d; P.scrollLeft = pgN * (W + G); visto(); B.pos = A; guarda(); return; }
   let i = cur + d; while (K.parts[i] && !K.parts[i].h) i += d;
-  if (i < 0) return; if (i >= n) { B.st = "fin"; B.far = K.full.length; save(B); return toast("Has terminado el libro. Queda marcado como leído."); }
+  if (i < 0) return toast("Esta es la primera página."); if (i >= n) { B.st = "fin"; B.far = K.full.length; save(B); return toast("Has terminado el libro. Queda marcado como leído."); }
   if (d > 0 && B.far >= K.cum[cur] + K.parts[cur].t.length - 3) B.far = Math.max(B.far, K.cum[i]);
   pinta(i); if (d > 0) B.pos = K.cum[i]; else B.pos = K.cum[i] + K.parts[i].t.length; situa(B.pos); B.pos = A; guarda();
 }
@@ -215,13 +222,14 @@ $("read").addEventListener("click", e => {
   if (e.target.closest(".chrome,#selbar") || now() - sw < 400) return; if (!getSelection().isCollapsed) return getSelection().removeAllRanges();
   if (!$("read").classList.contains("off")) return $("read").classList.add("off");
   const x = e.clientX / innerWidth, r = document.caretRangeFromPoint?.(e.clientX, e.clientY) || (p => p && { startContainer: p.offsetNode, startOffset: p.offset })(document.caretPositionFromPoint?.(e.clientX, e.clientY));
+  if (S.modo === "pag" && x < .33) return pasa(-1); // la izquierda siempre va atrás, aunque haya un nombre o un subrayado
   if (e.target.tagName === "IMG" && !e.target.classList.contains("cab") && x > .28 && x < .72) return lamina(e.target.dataset.s);
   if (r && F.contains(r.startContainer) && r.startContainer.nodeType === 3) {
     const o = off(r.startContainer, r.startOffset), near = (a, b) => { const g = rng(a, b); return g && [...g.getClientRects()].some(q => e.clientX > q.left - 5 && e.clientX < q.right + 5 && e.clientY > q.top - 3 && e.clientY < q.bottom + 3); };
     const h = B.hls.find(h => o >= h.a - K.cum[cur] && o <= h.b - K.cum[cur]); if (h && near(Math.max(0, h.a - K.cum[cur]), h.b - K.cum[cur])) return subr(h);
     const m = T.find(m => o >= m.a - 1 && o <= m.b + 1 && near(m.a, m.b)); if (m) return carta(m.e);
   }
-  if (S.modo === "pag" && x < .28) pasa(-1); else if (S.modo === "pag" && x > .6) pasa(1); else { tick(); $("read").classList.remove("off"); pie(); }
+  if (S.modo === "pag" && x > .6) pasa(1); else { tick(); $("read").classList.remove("off"); pie(); }
 });
 addEventListener("keydown", e => { if (!$("sheet").hidden) { if (e.key === "Escape") shut(); return; } if (!B || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (/ArrowRight|PageDown/.test(e.key) || e.key === " ") { e.preventDefault(); pasa(1); } if (/ArrowLeft|PageUp/.test(e.key)) pasa(-1); if (e.key === "Escape") $("read").classList.toggle("off"); });
 let seT, SEL; document.addEventListener("selectionchange", () => { clearTimeout(seT); seT = setTimeout(() => {
@@ -393,7 +401,7 @@ function letra() {
   const ch = (k, l) => el("div", { class: "chips" }, l.map(([v, t]) => el("button", { "aria-pressed": S[k] === v, text: t, onclick: () => { S[k] = v; refresca(); letra(); } }))), sl = (k, t, a, b, st, u = "") => { const o = el("b", { text: S[k] + u }), i = el("input", { type: "range", id: "r" + k, min: a, max: b, step: st, "aria-label": t }); i.value = S[k]; i.oninput = () => { S[k] = +i.value; o.textContent = S[k] + u; look(); }; i.onchange = refresca; return el("div", { class: "fld" }, el("span", { text: t }), i, o); };
   const y = $("sb").scrollTop; sheet("Letra y luz", [ch("tema", [["noche", "Noche"], ["negro", "Negro"], ["pizarra", "Pizarra"], ["sepia", "Sepia"]]), sl("fs", "Tamaño", 14, 34, 1), sl("dim", "Atenuar", 0, 65, 5, "%"), sl("warm", "Calidez", 0, 100, 5, "%"), sl("lh", "Interlínea", 1.3, 2.2, .1), sl("mg", "Márgenes", 12, 60, 2), ch("ff", [["lit", "Literata"], ["atk", "Muy legible"], ["geo", "Georgia"], ["sis", "Del móvil"]]), ch("modo", [["pag", "Por páginas"], ["des", "Deslizar"]]), ch("just", [[true, "Justificado"], [false, "A la izquierda"]]), ch("lam", [["suave", "Láminas suaves"], ["inv", "Láminas en negativo"]])]); $("sb").scrollTop = y;
 }
-const FN = [["glos", "Glosario", "Personas, lugares y términos que ya han salido"], ["term", "Términos tocables", "Subraya con puntos los nombres del glosario"], ["map", "Mapa", "Mapas, chinchetas e hilos de la historia"], ["pod", "Niveles de poder", "Sistemas de poder y tu clasificación"], ["mis", "Teorías y misterios", "Cuaderno de pistas"], ["est", "Estadísticas", "Tiempo de lectura, racha y ritmo"], ["cla", "Preguntar a Claude", "Resúmenes y dudas sobre lo leído"], ["oculta", "Ocultar títulos futuros", "El índice no enseña los nombres de capítulos sin leer"], ["pie", "Pie de página", "Capítulo, minutos que quedan y porcentaje"], ["desc", "Aviso de descanso", "Cada media hora, para la vista"]];
+const FN = [["glos", "Glosario", "Personas, lugares y términos que ya han salido"], ["term", "Términos tocables", "Subraya con puntos los nombres del glosario"], ["map", "Mapa", "Mapas, chinchetas e hilos de la historia"], ["pod", "Niveles de poder", "Sistemas de poder y tu clasificación"], ["mis", "Teorías y misterios", "Cuaderno de pistas"], ["est", "Estadísticas", "Tiempo de lectura, racha y ritmo"], ["cla", "Preguntar a Claude", "Resúmenes y dudas sobre lo leído"], ["oculta", "Ocultar títulos futuros", "El índice no enseña los nombres de capítulos sin leer"], ["pie", "Pie de página", "Capítulo, página, minutos que quedan y porcentaje"], ["desc", "Aviso de descanso", "Cada media hora, para la vista"]];
 const funciones = () => sheet("Funciones", FN.map(([k, t, s]) => el("button", { class: "tog", role: "switch", "aria-checked": S.on[k], onclick: e => { S.on[k] = !S.on[k]; e.currentTarget.setAttribute("aria-checked", S.on[k]); save(S); nav(); pie(); marcas(); } }, el("span", {}, t, el("small", { text: s })), el("i"))));
 
 /* ---------- copia de seguridad (avance, notas, ajustes e imágenes propias; nunca los libros) ---------- */

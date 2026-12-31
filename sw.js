@@ -1,5 +1,5 @@
 // Permite abrir el lector sin conexión. Sube VERSION en cada cambio publicado.
-const VERSION = "lector-3";
+const VERSION = "lector-4";
 const BASE = ["./", "index.html", "app.js", "epub.js", "pack.js", "lib/jszip.min.js", "manifest.webmanifest", "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== "letras").map(k => caches.delete(k)))).then(() => self.clients.claim())));

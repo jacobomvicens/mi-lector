@@ -38,6 +38,11 @@ def prueba(b, url, tmp, f):
     g.goto(url); g.wait_for_timeout(1200); g.set_input_files("#file", str(f)); g.wait_for_selector("#read:not([hidden])"); g.wait_for_timeout(500)
     g.click("text=Empiezo ahora"); g.wait_for_timeout(300)
     for _ in range(5): g.touchscreen.tap(350, 600); g.wait_for_timeout(80)
+    # tocar a la izquierda va atrás siempre, también al capítulo anterior, y el pie dice la página
+    pag = lambda: [int(x) for x in re.search(r"Pág\. (\d+) de (\d+)", g.inner_text("#p2")).groups()]; tocar = lambda x: (g.touchscreen.tap(x, 400), g.wait_for_timeout(120))
+    assert pag()[0] == 6, "número de página"; tocar(110); assert pag()[0] == 5, "tocar a la izquierda no va a la página anterior"; tocar(350)
+    cap = g.inner_text("#p1"); total = pag()[1]; [tocar(350) for _ in range(total - 5)]; assert g.inner_text("#p1") != cap and pag()[0] == 1, "página al cambiar de capítulo"
+    tocar(110); assert g.inner_text("#p1") == cap and pag() == [total, total], "atrás desde el principio de un capítulo"; [tocar(110) for _ in range(total - 6)]; assert pag()[0] == 6
     antes = g.inner_text("#pie"); frase = g.evaluate("document.elementFromPoint(195,300).textContent")
     assert g.evaluate("[...document.querySelectorAll('#flow img')].every(i=>i.naturalWidth>0)"), "imágenes"
     g.goto("about:blank"); c.set_offline(True); g.goto(url); g.wait_for_timeout(700); g.click("text=Seguir"); g.wait_for_timeout(500)
